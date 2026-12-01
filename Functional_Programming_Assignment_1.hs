@@ -1,7 +1,7 @@
 -- AI use declaration: I used GitHub Copilot (model: Claude Sonnet 5.5, Anthropic,
--- model ID claude-sonnet-5.5) as a tutor between 22 and 24 Nov 2026. It explained
+-- model ID claude-sonnet-5.5) as a tutor between 22 and 29 Nov 2026. It explained
 -- concepts, suggested step-by-step approaches, and in some places gave example
--- code, which I then typed in, tested in ghci, and commented myself.
+-- code when troubleshooting, which I then typed in, tested in ghci, and commented myself.
 
 -- Var means String so variable name like "x" is text
 type Var = String
@@ -119,27 +119,51 @@ beta (Variable x) = []
 beta (Lambda x body) = [Lambda x b | b <- beta body]
 beta (Apply m n) = [Apply m2 n | m2 <- beta m] ++ [Apply m n2 | n2 <- beta n]
 
+-- Follows one path of beta steps and lists every Term along the way starting
+-- with the original. It always takes the first step beta offers
+-- No steps left means normal form so the list is just [t]
+-- Otherwise t goes on the front followed by the list for the next step (head)
+-- If a Term has no normal form this never ends as per the assignment question "continue indefinitely"
 normalize :: Term -> [Term]
 normalize t = if null (beta t) then [t] else t : normalize (head (beta t))
 
+-- The normal form of a Term: the last Term in the list from normalize
 normal :: Term -> Term
 normal t = last (normalize t)
 
 -------------------------
 
+-- Same as beta, but inner calls are tried before the outer one (leftmost innermost).
+-- Only change: in the redex case, substitute now comes last.
 a_beta :: Term -> [Term]
-a_beta = undefined
+a_beta (Apply (Lambda x body) input) =
+  [Apply (Lambda x b) input | b <- a_beta body]
+    ++ [Apply (Lambda x body) i | i <- a_beta input]
+    ++ [substitute x input body]
+a_beta (Variable x) = []
+a_beta (Lambda x body) = [Lambda x b | b <- a_beta body]
+a_beta (Apply m n) = [Apply m2 n | m2 <- a_beta m] ++ [Apply m n2 | n2 <- a_beta n]
 
+-- Same as normalize, but calls a_beta.
 a_normalize :: Term -> [Term]
-a_normalize = undefined
+a_normalize t = if null (a_beta t) then [t] else t : a_normalize (head (a_beta t))
 
+-- Same as normal, but calls a_normalize.
 a_normal :: Term -> Term
-a_normal = undefined
+a_normal t = last (a_normalize t)
 
 -------------------------
 
+-- Normal-order takes 3 steps applicative-order takes 2
+-- (\x. x x) ((\y. y) z): normal-order copies the unreduced input into both
+-- places so (\y. y) z has to be reduced twice
+-- Applicative-order reduces the input to z first, then copies it.
 example1 :: Term
-example1 = undefined
+example1 = Apply (Lambda "x" (Apply (Variable "x") (Variable "x"))) (Apply (Lambda "y" (Variable "y")) (Variable "z"))
 
+-- Normal-order takes 1 step applicative-order takes 2
+-- (\x. y) ((\a. a) b): the function ignores its input x
+-- Normal-order throws the input away straight away while applicative-order wastes a step reducing
+-- it first.
 example2 :: Term
-example2 = undefined
+example2 = Apply (Lambda "x" (Variable "y")) (Apply (Lambda "a" (Variable "a")) (Variable "b"))

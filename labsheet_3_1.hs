@@ -10,9 +10,12 @@ toLowerSt :: String -> String
 toLowerSt st = map toLower st
 
 toLowerCons :: Char -> Char
-toLowerCons = undefined
+toLowerCons c 
+      | elem c "AEIOUaeiou" = c
+      | otherwise           = toLower c
 
-toLowerConsSt = undefined
+toLowerConsSt :: String -> String
+toLowerConsSt st = map toLower st
 
 ---Filters
 
